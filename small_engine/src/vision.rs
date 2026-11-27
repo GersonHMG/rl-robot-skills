@@ -22,7 +22,8 @@ pub struct RobotObs {
     pub vx: f64,
     pub vy: f64,
     pub omega: f64,
-    /// Vision timestamp of the detection, s.
+    /// Vision timestamp of the detection, s; with `use_arrival_time`, when its
+    /// packet arrived, s since the receiver started.
     pub t_capture: f64,
     pub camera: u32,
     pub confidence: f32,
@@ -210,17 +211,23 @@ pub struct Tracker {
     cfg: VisionConfig,
     /// x, y, theta filters; None until two detections in a row.
     filter: Option<[Axis; 3]>,
+    /// Zero of the arrival-time clock (`use_arrival_time`).
+    start: Instant,
 }
 
 impl Tracker {
     pub fn new(cfg: VisionConfig) -> Self {
-        Self { cfg, filter: None }
+        Self { cfg, filter: None, start: Instant::now() }
     }
 
     pub fn handle(&mut self, packet: &SSL_WrapperPacket, robot_id: u32, team: Team, s: &mut VisionState) {
+        self.handle_at(packet, robot_id, team, s, Instant::now());
+    }
+
+    /// `handle` with the packet's arrival time given (tests).
+    fn handle_at(&mut self, packet: &SSL_WrapperPacket, robot_id: u32, team: Team, s: &mut VisionState, now: Instant) {
         let Some(det) = packet.detection.as_ref() else { return };
         s.packets += 1;
-        let now = Instant::now();
         s.last_packet = Some(now);
         for (name, list) in [("blue", &det.robots_blue), ("yellow", &det.robots_yellow)] {
             for r in list {
@@ -254,7 +261,11 @@ impl Tracker {
             x,
             y,
             theta: r.orientation() as f64,
-            t_capture: det.t_capture(),
+            t_capture: if self.cfg.use_arrival_time {
+                now.saturating_duration_since(self.start).as_secs_f64()
+            } else {
+                det.t_capture()
+            },
             camera: det.camera_id(),
             confidence: r.confidence(),
             frame: det.frame_number(),
@@ -361,6 +372,32 @@ mod tests {
         t.handle(&packet(1.0, 0, 0.0, 0.0, 0.0), 0, Team::Blue, &mut s);
         t.handle(&packet(1.0, 0, 10.0, 0.0, 0.0), 0, Team::Blue, &mut s);
         assert_eq!(s.robot.unwrap().x, 0.0);
+    }
+
+    #[test]
+    fn arrival_time_ignores_jumping_vision_clock() {
+        // The vision clock jumps +7 s and back (WSL clock fighting NTP).
+        let caps = [100.0, 107.0, 100.1, 100.2];
+        let run = |use_arrival_time: bool| {
+            let mut t = Tracker::new(VisionConfig { use_arrival_time, ..VisionConfig::default() });
+            let mut s = VisionState::default();
+            s.kalman.enabled = false;
+            for (i, cap) in caps.iter().enumerate() {
+                let arrived = t.start + Duration::from_millis(100 * (i as u64 + 1));
+                let x_mm = 50.0 * (i as f32 + 1.0); // 0.5 m/s
+                t.handle_at(&packet(*cap, 0, x_mm, 0.0, 0.0), 0, Team::Blue, &mut s, arrived);
+            }
+            s
+        };
+        // Capture time: everything after the jump looks old and is dropped.
+        assert_eq!(run(false).detections, 2);
+        // Arrival time: all four kept, velocity from the real 0.1 s spacing.
+        let s = run(true);
+        assert_eq!(s.detections, 4);
+        let r = s.robot.unwrap();
+        assert!((r.x - 0.2).abs() < 1e-6);
+        assert!((r.vx - 0.5).abs() < 1e-6);
+        assert!((r.t_capture - 0.4).abs() < 1e-6);
     }
 
     #[test]

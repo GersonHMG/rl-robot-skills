@@ -15,6 +15,7 @@ interface = "0.0.0.0"  # IP of the network card on the vision network, 0.0.0.0 =
 timeout = 0.3          # robot unseen this long -> commands go to zero
 # min_x = 0.0          # only accept detections with min_x <= x <= max_x
 # max_x = 0.0
+use_arrival_time = false  # true = time detections by packet arrival, for a vision whose clock jumps
 
 [vision.kalman]        # vx, vy, omega estimate; tune live in the window's Filter panel or with `kf`
 enabled = true         # false = raw finite differences

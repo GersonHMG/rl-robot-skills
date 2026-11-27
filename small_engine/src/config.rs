@@ -62,6 +62,10 @@ pub struct VisionConfig {
     /// Ignore detections whose x is outside [min_x, max_x] (camera overlap); 0/0 = off.
     pub min_x: f64,
     pub max_x: f64,
+    /// Time detections by when their packet arrives here (steady clock) instead
+    /// of the vision's `t_capture`. For a vision whose clock jumps (e.g. under WSL);
+    /// a little noisier, since network delay varies.
+    pub use_arrival_time: bool,
     /// Velocity estimate, `[vision.kalman]`.
     pub kalman: KalmanConfig,
 }
@@ -152,6 +156,7 @@ impl Default for VisionConfig {
             timeout: 0.3,
             min_x: 0.0,
             max_x: 0.0,
+            use_arrival_time: false,
             kalman: KalmanConfig::default(),
         }
     }
