@@ -1,0 +1,52 @@
+# small_engine with the real FLIR camera vision (C:\Projects\vision_system).
+#   cargo run --release -- camera.toml
+# Start the vision first: C:\Projects\vision_system\start_vision.ps1
+# Same as small_engine.toml except [vision] port, [output] kind and the field limits.
+# Units: metres, seconds, radians.
+
+robot_id = 0           # the robot as vision sees it: pattern id 0-15 ...
+team = "blue"          # ... and team, "blue" or "yellow"
+# radio_id = 0         # its radio id 0-5 (switches on the board) if it differs from robot_id
+rate_hz = 60.0
+record_dir = "recordings"
+screen = true         # debug screen window (robot position, record button)
+
+[vision]
+# The vision runs in WSL; its multicast doesn't reach Windows, so the vision_system
+# "relay" service forwards every packet as unicast to 127.0.0.1:10007.
+multicast_addr = "224.5.23.2"
+port = 10007
+interface = "0.0.0.0"
+timeout = 0.3          # robot unseen this long -> commands go to zero
+# Time detections by packet arrival, not the vision's t_capture: the WSL clock
+# jumps +-7 s every few seconds on this PC, which would make us drop the robot.
+use_arrival_time = true
+# The camera only covers the half from the goal line (x ~ -2.3) to the halfway line (x = 0).
+# min_x = -2.4
+# max_x = 0.0
+
+[vision.kalman]        # vx, vy, omega estimate; tune live in the window's Filter panel or with `kf`
+enabled = true         # false = raw finite differences
+q_pos = 3.0            # acceleration noise, m/s^2: higher follows faster, noisier
+r_pos = 0.003          # vision position noise, m: higher is smoother, more lag
+q_theta = 20.0         # angular acceleration noise, rad/s^2
+r_theta = 0.02         # vision heading noise, rad
+
+[output]
+kind = "none"          # watch and record only; "serial" to drive the real robot (or pick it in the Radio window)
+serial_port = "COM3"
+baud_rate = 460800     # Sysmic base station; robot ids 0-5 on serial
+grsim_addr = "127.0.0.1:20011"
+
+[control]
+max_speed = 1.0
+max_accel = 2.0
+max_omega = 4.0
+max_alpha = 15.0
+pos_tolerance = 0.02
+angle_tolerance = 0.05
+kp_pos = 3.0
+kp_angle = 4.0
+# Real field is about 4.3-4.7 m x 2.8-3.0 m (still being measured); goals outside are refused.
+field_half_length = 2.3
+field_half_width = 1.4

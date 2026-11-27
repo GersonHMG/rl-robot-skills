@@ -18,6 +18,10 @@ cargo run --release                       # uses small_engine.toml in this folde
 cargo run --release -- other.toml --run scripts/square.txt
 ```
 
+With the real FLIR camera vision (`C:\Projects\vision_system`, started with its
+`start_vision.ps1`), use `camera.toml`: it listens on port 10007, where that
+project's relay forwards the vision from WSL.
+
 Set `[output] kind = "serial"` and `serial_port` (e.g. `COM3`) for the real
 robot, `"grsim"` for a simulator, `"none"` to only watch and record.
 
