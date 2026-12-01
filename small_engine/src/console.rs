@@ -223,7 +223,8 @@ impl Console {
             "rec" | "record" => {
                 return Ok(match args.first() {
                     Some(&"stop") => Effect::StopRecording,
-                    name => Effect::StartRecording(name.map(|s| s.to_string())),
+                    Some(_) => Effect::StartRecording(Some(args.join("_"))),
+                    None => Effect::StartRecording(None),
                 });
             }
             "status" | "st" => {

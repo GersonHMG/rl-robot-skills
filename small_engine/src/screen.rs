@@ -49,6 +49,8 @@ struct Screen {
     running: Arc<AtomicBool>,
     /// Radio id field in the Radio window.
     id_field: String,
+    /// Name for the next recording (empty = timestamp).
+    rec_name: String,
     color: Color32,
     half_length: f32,
     half_width: f32,
@@ -96,6 +98,7 @@ pub fn run(cfg: &Config, state: SharedState, vision: SharedVision, commands: mps
         commands,
         running,
         id_field: cfg.radio_id.unwrap_or(cfg.robot_id).to_string(),
+        rec_name: String::new(),
         color: if cfg.team == Team::Blue { Color32::from_rgb(58, 123, 255) } else { Color32::from_rgb(245, 208, 0) },
         half_length: if l > 0.0 { l as f32 } else { 4.5 },
         half_width: if w > 0.0 { w as f32 } else { 3.0 },
@@ -221,8 +224,20 @@ impl eframe::App for Screen {
                 } else {
                     egui::Button::new("Record")
                 };
-                if ui.add(button).clicked() {
-                    let _ = self.commands.send(if recording { "rec stop" } else { "rec" }.into());
+                let mut start = false;
+                if !recording {
+                    let field = ui.add(
+                        egui::TextEdit::singleline(&mut self.rec_name).hint_text("recording name").desired_width(140.0),
+                    );
+                    start = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                }
+                if ui.add(button).clicked() || start {
+                    let cmd = match self.rec_name.trim() {
+                        _ if recording => "rec stop".to_string(),
+                        "" => "rec".to_string(),
+                        name => format!("rec {name}"),
+                    };
+                    let _ = self.commands.send(cmd);
                 }
                 let mut info = match s.robot {
                     Some(r) => format!(

@@ -36,7 +36,8 @@ cargo run --example fake_robot
 
 Starting the executable opens a window (egui) showing the field with the
 robot, its heading, the ball and the current target, plus the pose and mode.
-The **Record** button starts / stops a recording, same as `rec` / `rec stop`.
+The **Record** button starts / stops a recording, same as `rec` / `rec stop`; type a
+name in the field next to it first (Enter also starts), or leave it empty for `rec_<unix time>`.
 **Open script** picks a `.rhai` file; **Play** / **Stop** run and abort it, and
 **Reload** re-reads the file from disk and restarts it. If the script declares parameters, a
 **Script parameters** window (also the **Params** button) shows one field per
@@ -190,7 +191,9 @@ uv run --python 3.12 --with jupyter,pandas,matplotlib jupyter lab analysis/stair
 
 ## Recordings
 
-`recordings/<name>.csv` plus `<name>.meta.toml` (robot, rate, limits). One row
+`recordings/<name>.csv` plus `<name>.meta.toml` (robot, rate, limits). Spaces and
+other odd characters in the name become `_`, and a name already used gets `_2`,
+`_3`, ... so nothing is overwritten. One row
 per control tick:
 
 Empty cells mean "not available this tick". Units: m, s, rad.

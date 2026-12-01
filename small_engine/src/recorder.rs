@@ -30,14 +30,21 @@ pub struct Row<'a> {
 
 impl Recorder {
     /// Opens `<dir>/<name>.csv` (name defaults to a timestamp) and writes a
-    /// `<name>.meta.toml` next to it with `meta`.
+    /// `<name>.meta.toml` next to it with `meta`. The name is made file-safe
+    /// and never overwrites: a taken one gets `_2`, `_3`, ...
     pub fn start(dir: &Path, name: Option<&str>, meta: &str) -> std::io::Result<Self> {
         std::fs::create_dir_all(dir)?;
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        let name = name.map(str::to_owned).unwrap_or_else(|| format!("rec_{stamp}"));
+        let base = name.map(safe_name).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("rec_{stamp}"));
+        let mut name = base.clone();
+        let mut n = 1;
+        while dir.join(format!("{name}.csv")).exists() || dir.join(format!("{name}.meta.toml")).exists() {
+            n += 1;
+            name = format!("{base}_{n}");
+        }
         let path = dir.join(format!("{name}.csv"));
         std::fs::write(dir.join(format!("{name}.meta.toml")), format!("unix_start = {stamp}\n{meta}"))?;
         let mut writer = BufWriter::new(File::create(&path)?);
@@ -72,9 +79,31 @@ impl Recorder {
     }
 }
 
+/// Keeps letters, digits, `-`, `_` and `.`; anything else becomes `_`.
+fn safe_name(name: &str) -> String {
+    let s: String = name
+        .trim()
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' })
+        .collect();
+    s.trim_matches('.').to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_are_file_safe_and_never_overwrite() {
+        assert_eq!(safe_name(" stair test/1 "), "stair_test_1");
+        assert_eq!(safe_name(".."), "");
+        let dir = std::env::temp_dir().join(format!("small_engine_names_{}", std::process::id()));
+        let a = Recorder::start(&dir, Some("run"), "").unwrap().finish().unwrap().0;
+        let b = Recorder::start(&dir, Some("run"), "").unwrap().finish().unwrap().0;
+        assert_eq!(a.file_name().unwrap(), "run.csv");
+        assert_eq!(b.file_name().unwrap(), "run_2.csv");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn rows_have_as_many_columns_as_the_header() {
