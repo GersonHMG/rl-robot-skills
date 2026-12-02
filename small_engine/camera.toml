@@ -39,10 +39,10 @@ baud_rate = 460800     # Sysmic base station; robot ids 0-5 on serial
 grsim_addr = "127.0.0.1:20011"
 
 [control]
-max_speed = 1.0
-max_accel = 2.0
-max_omega = 4.0
-max_alpha = 15.0
+max_speed = 5.0
+max_accel = 10.0
+max_omega = 20.0
+max_alpha = 80.0
 pos_tolerance = 0.02
 angle_tolerance = 0.05
 kp_pos = 3.0
